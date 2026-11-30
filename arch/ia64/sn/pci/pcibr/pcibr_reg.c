@@ -215,6 +215,31 @@ void pcireg_force_intr_set(struct pcibus_info *pcibus_info, int int_n)
 }
 
 /*
+ * Device(x) Register Access -- Read/Write                 0000_0200 - 0000_0218
+ */
+void pcireg_device_bit_clr(struct pcibus_info *pcibus_info, int device,
+			   u64 bits)
+{
+	union br_ptr __iomem *ptr = (union br_ptr __iomem *)pcibus_info->pbi_buscommon.bs_base;
+
+	if (pcibus_info) {
+		switch (pcibus_info->pbi_bridge_type) {
+		case PCIBR_BRIDGETYPE_TIOCP:
+			__sn_clrq_relaxed(&ptr->tio.cp_device[device], bits);
+			break;
+		case PCIBR_BRIDGETYPE_PIC:
+			__sn_clrq_relaxed(&ptr->pic.p_device[device], bits);
+			break;
+		default:
+			panic
+			    ("pcireg_device_bit_clr: unknown bridgetype bridge 0x%p",
+			     ptr);
+		}
+		pcibus_info->pbi_devreg[device] &= ~bits;
+	}
+}
+
+/*
  * Device(x) Write Buffer Flush Reg Access -- Read Only 0000_0240 - 0000_0258
  */
 u64 pcireg_wrb_flush_get(struct pcibus_info *pcibus_info, int device)

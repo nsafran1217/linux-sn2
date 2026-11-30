@@ -387,11 +387,18 @@ pcibr_dma_map(struct pci_dev * hwdev, unsigned long phys_addr, size_t size, int 
 		if (!dma_handle) {
 			/*
 			 * It is a 32 bit card and we cannot do direct mapping,
-			 * so we use an ATE.
+			 * so we use an ATE. sn2_gpu_no_prefetch covers ATEs
+			 * too, see pcibr_gpu_no_prefetch(). TTM pages stay in
+			 * the direct32 window, but userptr pages don't.
 			 */
+			u64 ate_flags = PCI32_ATE_PREF;
+
+			if (pcibr_gpu_prefetch_off &&
+			    (hwdev->class >> 16) == PCI_BASE_CLASS_DISPLAY)
+				ate_flags = 0;
 
 			dma_handle = pcibr_dmamap_ate32(pcidev_info, phys_addr,
-							size, PCI32_ATE_PREF,
+							size, ate_flags,
 							dma_flags);
 		}
 	}
