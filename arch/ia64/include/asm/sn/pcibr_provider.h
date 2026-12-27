@@ -88,6 +88,7 @@ struct pci_bus;
 #define IOPGOFF(x)                      ((x) & (IOPGSIZE-1))
 
 #define PCIBR_DEV_SWAP_DIR              (1ull << 19)
+#define PCIBR_DEV_PREFETCH              (1ull << 18)
 #define PCIBR_CTRL_PAGE_SIZE            (0x1 << 21)
 
 /*
@@ -136,6 +137,8 @@ extern void             pcireg_intr_enable_bit_clr(struct pcibus_info *, u64);
 extern void             pcireg_intr_enable_bit_set(struct pcibus_info *, u64);
 extern void             pcireg_intr_addr_addr_set(struct pcibus_info *, int, u64);
 extern void             pcireg_force_intr_set(struct pcibus_info *, int);
+extern bool             pcibr_gpu_prefetch_off;
+extern void             pcireg_device_bit_clr(struct pcibus_info *, int, u64);
 extern u64         pcireg_wrb_flush_get(struct pcibus_info *, int);
 extern void             pcireg_int_ate_set(struct pcibus_info *, int, u64);
 extern u64 __iomem *	pcireg_int_ate_addr(struct pcibus_info *, int);

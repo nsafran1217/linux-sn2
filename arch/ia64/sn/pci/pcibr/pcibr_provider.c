@@ -11,6 +11,7 @@
 #include <linux/slab.h>
 #include <linux/pci.h>
 #include <linux/export.h>
+#include <asm/machvec.h>
 #include <asm/sn/addrs.h>
 #include <asm/sn/geo.h>
 #include <asm/sn/pcibr_provider.h>
@@ -237,6 +238,63 @@ static void pcibr_target_interrupt(struct sn_irq_info *sn_irq_info)
 		pcibr_force_interrupt(sn_irq_info);
 	}
 }
+
+/*
+ * A GPU reads memory that the CPU is still writing: the CP fetches ring and
+ * IB dwords right up to the write pointer. With the PROM's Device(x) PREFETCH
+ * bit set, PIC follows each DMA read with up to three speculative 128-byte
+ * line reads and later serves them from its RRBs without going back to memory.
+ * A CP read of the end of a job therefore snapshots the start of the next ring
+ * slot before the CPU has written it, and if that RRB survives until the CP
+ * gets there the CP runs the previous ring pass. Its WAIT_REG_MEM then compares
+ * against a fence value long gone and the CP hangs with no error latched
+ * anywhere.
+ *
+ * Turning prefetch off costs 14-19% in glmark2 and the hang has only been seen
+ * at glmark2's submission rate, so the PROM's setting stays the default. Boot
+ * with sn2_gpu_no_prefetch to turn prefetch off for GPUs on PIC.
+ */
+bool pcibr_gpu_prefetch_off;
+
+static int __init pcibr_gpu_prefetch_off_setup(char *str)
+{
+	pcibr_gpu_prefetch_off = true;
+	return 0;
+}
+early_param("sn2_gpu_no_prefetch", pcibr_gpu_prefetch_off_setup);
+
+static void pcibr_gpu_no_prefetch(struct pci_dev *dev)
+{
+	struct pcidev_info *pcidev_info;
+	struct pcidev_info *host_info;
+	struct pcibus_info *soft;
+	int device;
+
+	if (!ia64_is_sn2())
+		return;
+
+	pcidev_info = SN_PCIDEV_INFO(dev);
+	if (!pcidev_info || !pcidev_info->pdi_host_pcidev_info)
+		return;
+
+	host_info = pcidev_info->pdi_host_pcidev_info;
+	soft = (struct pcibus_info *)host_info->pdi_pcibus_info;
+	if (!soft || soft->pbi_buscommon.bs_asic_type != PCIIO_ASIC_TYPE_PIC)
+		return;
+
+	device = PCI_SLOT(host_info->pdi_linux_pcidev->devfn) - 1;
+	if (!pcibr_gpu_prefetch_off) {
+		pci_info(dev, "PIC DMA read prefetch left on for slot %d\n",
+			 device + 1);
+		return;
+	}
+
+	pcireg_device_bit_clr(soft, device, PCIBR_DEV_PREFETCH);
+	pcireg_tflush_get(soft);
+	pci_info(dev, "PIC DMA read prefetch disabled for slot %d\n", device + 1);
+}
+DECLARE_PCI_FIXUP_CLASS_FINAL(PCI_ANY_ID, PCI_ANY_ID, PCI_BASE_CLASS_DISPLAY,
+			      16, pcibr_gpu_no_prefetch);
 
 /*
  * Provider entries for PIC/CP
