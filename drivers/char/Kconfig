@@ -280,6 +280,13 @@ config SGI_TIOCX
 	  If you have an SGI Altix and you have fpga devices attached
 	  to your TIO, say Y here, otherwise say N.
 
+config SGI_MBCS
+	tristate "SGI FPGA Core Services driver support"
+	depends on SGI_TIOCX
+	help
+	  If you have an SGI Altix with an attached SABrick
+	  say Y or M here, otherwise say N.
+
 config NVRAM
 	tristate "/dev/nvram support"
 	depends on X86 || HAVE_ARCH_NVRAM_OPS
