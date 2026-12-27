@@ -217,9 +217,30 @@ sn_io_slot_fixup(struct pci_dev *dev)
 		}
 		/*
 		 * If ROM, mark as shadowed in PROM.
+		 *
+		 * Older PROMs (seen on v4.43) don't shadow the ROM: they
+		 * hand back the ROM BAR's own PIO address, not cached
+		 * memory.  The core never enables decode for a shadowed
+		 * ROM, so a read through that address master-aborts and
+		 * MCAs.  Turn the decode on here instead.  Leave the BAR
+		 * where the PROM put it: the root bus has no window that
+		 * maps this PIO address back to a bus address, so
+		 * pci_enable_rom() would write a wrong one.
 		 */
 		if (idx == PCI_ROM_RESOURCE) {
-			pci_disable_rom(dev);
+			if ((res->start & AS_MASK) == AS_CAC_SPACE) {
+				pci_disable_rom(dev);
+			} else {
+				u32 rom;
+
+				pci_read_config_dword(dev, dev->rom_base_reg,
+						      &rom);
+				pci_write_config_dword(dev, dev->rom_base_reg,
+						rom | PCI_ROM_ADDRESS_ENABLE);
+				dev_info(&dev->dev,
+					 "SN: ROM not shadowed by PROM, decoding ROM BAR at %#x\n",
+					 rom & PCI_ROM_ADDRESS_MASK);
+			}
 			res->flags = IORESOURCE_MEM | IORESOURCE_ROM_SHADOW |
 				     IORESOURCE_PCI_FIXED;
 		}
