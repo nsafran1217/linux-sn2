@@ -426,3 +426,11 @@ config IA64_UNW_DEBUG
 	help
 	  If you would like to enable debugging output for unwind, say Y here,
 	  otherwise say N.
+
+config MSPEC
+	tristate "Memory special (fetchop/uncached) driver"
+	depends on IA64_SGI_SN2
+	help
+	  This driver allows privileged processes to map uncached and
+	  fetchop memory.  If you have an SGI Altix system, say Y or M.
+	  Otherwise, say N.
