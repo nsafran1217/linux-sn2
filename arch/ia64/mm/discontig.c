@@ -509,6 +509,14 @@ void __init find_memory(void)
 			node_clear(node, memory_less_mask);
 
 	reserve_pernode_space();
+
+	/*
+	 * Everything that must not be allocated is reserved now.  Large systems
+	 * need more than the INIT_MEMBLOCK_REGIONS static entries, as every
+	 * node adds several reserved regions.
+	 */
+	memblock_allow_resize();
+
 	memory_less_nodes();
 	initialize_pernode_data();
 
